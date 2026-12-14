@@ -15,6 +15,11 @@ pub const OFFICIAL_SERVER: &str = "play.playhorizon.dev";
 /// `official_server_previous` in `launcher/links.json`).
 pub const OFFICIAL_SERVER_PREVIOUS: &[&str] = &["horizon.bunchy7s.dev"];
 
+/// AbsolutGG, a Brazilian survival server this fork (pump61/horizon) offers once at the top of
+/// the server list, in the game and in the launcher. Like the official server, a player who
+/// deletes it never gets it back.
+pub const ABSOLUTGG_SERVER: &str = "jogar.absolutgg.com.br";
+
 /// Afri-Network, a partner server the game added once below the official server (#9299) until
 /// the partnership ended: kept so the game can take back out the entry it added.
 pub const WITHDRAWN_PARTNER_SERVER: &str = "afri-network.co.za";

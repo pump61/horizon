@@ -47,6 +47,10 @@ pub fn update(game_dir: &Path) {
     if let Err(e) = add_official_server(game_dir) {
         log::warn!("could not add the official server to servers.dat: {e}");
     }
+    // After the official one, so AbsolutGG ends up first in a fresh list.
+    if let Err(e) = add_absolutgg_server(game_dir) {
+        log::warn!("could not add AbsolutGG to servers.dat: {e}");
+    }
     if let Err(e) = withdraw_partner_servers(game_dir) {
         log::warn!("could not take the withdrawn partner server out of servers.dat: {e}");
     }
@@ -94,6 +98,32 @@ pub fn add_official_server(game_dir: &Path) -> std::io::Result<()> {
         && !list
             .iter()
             .any(|s| address_key(&s.ip) == address_key(address))
+    {
+        servers::prepend(&file, &ServerEntry::new(name, address))?;
+    }
+    std::fs::write(marker, format!("{address}\n"))
+}
+
+/// AbsolutGG, offered by this fork: a name and an address like any entry.
+pub const ABSOLUTGG_SERVER: (&str, &str) = ("AbsolutGG", horizon_addresses::ABSOLUTGG_SERVER);
+/// Beside servers.dat once AbsolutGG was offered, so a player who deletes it never gets it back.
+/// The launcher writes the same file.
+const ABSOLUTGG_MARKER: &str = "absolutgg_server.txt";
+
+/// Puts AbsolutGG at the top of the list in `game_dir`, once: not again after the player deletes
+/// it, and not when the list already has its address (under any name or spelling).
+pub fn add_absolutgg_server(game_dir: &Path) -> std::io::Result<()> {
+    let (name, address) = ABSOLUTGG_SERVER;
+    let marker = game_dir.join(ABSOLUTGG_MARKER);
+    if marker.exists() {
+        return Ok(());
+    }
+    let file = game_dir.join("servers.dat");
+    let _guard = servers::lock();
+    let list = servers::load(&file);
+    if !list
+        .iter()
+        .any(|s| address_key(&s.ip) == address_key(address))
     {
         servers::prepend(&file, &ServerEntry::new(name, address))?;
     }
@@ -203,6 +233,35 @@ mod tests {
         servers::save(&file, &mine).unwrap();
         add_official_server(&dir).unwrap();
         assert_eq!(ips(), ["127.0.0.1:2", "example.org"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn absolutgg_is_added_once_at_the_top() {
+        let dir = std::env::temp_dir().join(format!("horizon-mp-absolutgg-{}", std::process::id()));
+        let (name, address) = ABSOLUTGG_SERVER;
+        let file = dir.join("servers.dat");
+        let ips = || -> Vec<String> { servers::load(&file).into_iter().map(|s| s.ip).collect() };
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // A fresh list after both: AbsolutGG first, the official server below it.
+        update(&dir);
+        assert_eq!(ips(), [address, OFFICIAL_SERVER.1]);
+        assert_eq!(servers::load(&file)[0].name, name);
+        // Once only, and deleted by the player: never back.
+        servers::save(&file, &[ServerEntry::new("Mine", "127.0.0.1:2")]).unwrap();
+        add_absolutgg_server(&dir).unwrap();
+        assert_eq!(ips(), ["127.0.0.1:2"]);
+        // Already listed under the player's own name: not duplicated.
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        servers::save(
+            &file,
+            &[ServerEntry::new("Absolut", "Jogar.AbsolutGG.com.br:25565")],
+        )
+        .unwrap();
+        add_absolutgg_server(&dir).unwrap();
+        assert_eq!(ips(), ["Jogar.AbsolutGG.com.br:25565"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

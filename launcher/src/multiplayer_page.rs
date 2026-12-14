@@ -112,6 +112,8 @@ impl Launcher {
             &self.links.official_server,
             &self.links.official_server_previous,
         );
+        // After the official one, so AbsolutGG ends up first in a fresh list.
+        let _ = server_list::add_absolutgg(&home);
         let read = self.multiplayer.reads.ask();
         let task = cx.background_executor().spawn(async move {
             server_list::List::load(&home)

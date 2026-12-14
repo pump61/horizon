@@ -277,6 +277,28 @@ pub fn add_official(home: &Path, address: &str, previous: &[String]) -> Result<(
     fs::write(marker, format!("{address}\n")).map_err(|e| e.to_string())
 }
 
+/// AbsolutGG, the server this fork (pump61/horizon) offers, named as the game lists it.
+pub const ABSOLUTGG_NAME: &str = "AbsolutGG";
+/// Beside servers.dat once AbsolutGG was offered, so a player who removes it never gets it back.
+/// The game writes the same file.
+const ABSOLUTGG_MARKER: &str = "absolutgg_server.txt";
+
+/// Puts AbsolutGG first in the list in `home`, once: not again after the player removes it, and
+/// not when the list already has its address. A list that can't be read is left alone.
+pub fn add_absolutgg(home: &Path) -> Result<(), String> {
+    let address = horizon_addresses::ABSOLUTGG_SERVER;
+    let marker = home.join(ABSOLUTGG_MARKER);
+    if marker.exists() {
+        return Ok(());
+    }
+    let mut list = List::read(home).ok_or("The server list can't be read.")?;
+    if !list.lists(address) {
+        list.entries.insert(0, entry(ABSOLUTGG_NAME, address));
+        list.save(home)?;
+    }
+    fs::write(marker, format!("{address}\n")).map_err(|e| e.to_string())
+}
+
 /// A shown entry as a [`Server`], its picture made small.
 fn server(e: &Compound) -> Server {
     Server {
